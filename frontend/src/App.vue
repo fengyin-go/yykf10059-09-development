@@ -58,6 +58,7 @@ const navModules = [
   { label: "日志复核", path: "/review" },
   { label: "巡检日报", path: "/report" },
   { label: "班次交接", path: "/handover" },
+  { label: "接班办理（逐项签收）", path: "/handover-takeover" },
   { label: "告警推送", path: "/alert" },
   { label: "巡检汇总", path: "/bundle" },
 ]

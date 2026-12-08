@@ -56,6 +56,7 @@ import {
   updateQueueItem,
 } from '@/data/local-store'
 import { moduleMeta, createEntrySync, runActionSync } from '@/api/local-service'
+import { replayTakeoverOp } from '@/api/handover-service'
 
 let syncInProgress = false
 let syncTimer: ReturnType<typeof setTimeout> | null = null
@@ -92,6 +93,17 @@ export async function triggerSync(): Promise<{ synced: number; failed: number }>
             break
           }
           case 'action': {
+            // 接班逐项签收的离线操作走专用重放（引擎自带幂等，断线重发只保留首次）
+            if (item.moduleKey === 'handover-takeover') {
+              const takeoverResult = replayTakeoverOp(item)
+              if (takeoverResult.ok) {
+                await removeQueueItem(item.id)
+                synced++
+              } else {
+                throw new Error(takeoverResult.message)
+              }
+              break
+            }
             const result = runActionSync(
               item.moduleKey,
               item.payload.rowId as number,

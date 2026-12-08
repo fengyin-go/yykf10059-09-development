@@ -1,5 +1,6 @@
 import { SEED_ROWS } from './seed'
 import type { EntryRow, OfflineQueueItem, CrossModuleLink } from './types'
+import type { HandoverEvidence, HandoverEvent, HandoverItem } from '@/domain/handover-takeover/types'
 
 // ── IndexedDB 离线持久化层 ──
 const DB_NAME = 'patrol-notes-db'
@@ -179,6 +180,76 @@ export async function resetRows(key: string): Promise<EntryRow[]> {
 
 export function storageKey(): string {
   return STORAGE_KEY
+}
+
+// ── 接班办理（逐项签收）专用集合 ──
+// 与业务模块的 EntryRow 分开存储，避免污染通用工作台列表。
+const HANDOVER_TAKEOVER_KEY = 'patrol-notes:handover-takeover'
+
+export type HandoverTakeoverState = {
+  items: HandoverItem[]
+  evidences: HandoverEvidence[]
+  events: HandoverEvent[]
+}
+
+import { HANDOVER_TAKEOVER_SEED } from './handover-seed'
+
+function readTakeoverStorage(): HandoverTakeoverState {
+  const fallback: HandoverTakeoverState = {
+    items: HANDOVER_TAKEOVER_SEED.items.map(clone),
+    evidences: HANDOVER_TAKEOVER_SEED.evidences.map(clone),
+    events: HANDOVER_TAKEOVER_SEED.events.map(clone),
+  }
+  if (typeof window === 'undefined' || !window.localStorage) return fallback
+  const raw = window.localStorage.getItem(HANDOVER_TAKEOVER_KEY)
+  if (!raw) {
+    window.localStorage.setItem(HANDOVER_TAKEOVER_KEY, JSON.stringify(fallback))
+    return fallback
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<HandoverTakeoverState>
+    return {
+      items: Array.isArray(parsed.items) && parsed.items.length ? parsed.items : fallback.items,
+      evidences: Array.isArray(parsed.evidences) ? parsed.evidences : fallback.evidences,
+      events: Array.isArray(parsed.events) ? parsed.events : fallback.events,
+    }
+  } catch {
+    window.localStorage.setItem(HANDOVER_TAKEOVER_KEY, JSON.stringify(fallback))
+    return fallback
+  }
+}
+
+let takeoverCache: HandoverTakeoverState | null = null
+
+function persistTakeover(): void {
+  if (!takeoverCache) return
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.setItem(HANDOVER_TAKEOVER_KEY, JSON.stringify(takeoverCache))
+  }
+}
+
+export function getTakeoverStateSync(): HandoverTakeoverState {
+  if (!takeoverCache) takeoverCache = readTakeoverStorage()
+  return takeoverCache
+}
+
+export function saveTakeoverState(state: HandoverTakeoverState): void {
+  takeoverCache = state
+  persistTakeover()
+}
+
+export async function getTakeoverState(): Promise<HandoverTakeoverState> {
+  return getTakeoverStateSync()
+}
+
+export function resetTakeoverState(): HandoverTakeoverState {
+  const fresh: HandoverTakeoverState = {
+    items: HANDOVER_TAKEOVER_SEED.items.map(clone),
+    evidences: HANDOVER_TAKEOVER_SEED.evidences.map(clone),
+    events: HANDOVER_TAKEOVER_SEED.events.map(clone),
+  }
+  saveTakeoverState(fresh)
+  return fresh
 }
 
 // ── 离线队列管理 ──

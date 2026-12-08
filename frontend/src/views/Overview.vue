@@ -61,6 +61,10 @@
           <strong>PWA 桌面版</strong>
           <span>离线现场笔记与拍照</span>
         </a>
+        <a href="/handover-takeover" class="quick-link-card">
+          <strong>接班办理</strong>
+          <span>逐项签收交接事项，状态流转与凭据留痕</span>
+        </a>
         <a href="/checkin" class="quick-link-card">
           <strong>快速签到</strong>
           <span>记录当前位置巡检签到</span>
